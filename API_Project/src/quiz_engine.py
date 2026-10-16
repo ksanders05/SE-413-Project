@@ -20,3 +20,7 @@ def create_deck(deck: DeckCreate):
     }
     decks_db.append(new_deck)
     return new_deck
+
+@app.get("/decks")
+def get_decks():
+    return decks_db
