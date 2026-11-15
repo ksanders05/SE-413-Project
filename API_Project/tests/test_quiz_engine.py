@@ -52,3 +52,28 @@ def test_get_cards_for_deck(client, sample_deck_with_cards):
     assert isinstance(cards, list)
     assert len(cards) == 2
     assert cards[0]["question"] == "What is a fixture?"
+    
+#Testing for final quiz score
+def test_submit_quiz(client, sample_deck_with_cards):
+    deck_id = sample_deck_with_cards["id"]
+    
+    # Fetch the cards to get their IDs and correct answers
+    cards_response = client.get(f"/decks/{deck_id}/cards")
+    cards = cards_response.json()
+    
+    card1_id = cards[0]["id"]
+    card2_id = cards[1]["id"]
+    
+    # Submit answers (card 1 correct, card 2 incorrect)
+    response = client.post(f"/decks/{deck_id}/quiz", json={
+        "answers": [
+            {"card_id": card1_id, "user_answer": "A reusable test setup"},  # Correct
+            {"card_id": card2_id, "user_answer": "Wrong Answer"}            # Incorrect
+        ]
+    })
+    
+    assert response.status_code == 200
+    data = response.json()
+    assert data["total_questions"] == 2
+    assert data["correct_answers"] == 1
+    assert data["score_percentage"] == 50.0
