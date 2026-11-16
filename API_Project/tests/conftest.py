@@ -1,11 +1,12 @@
 import pytest
 from fastapi.testclient import TestClient
-# from main import app, decks_db
+from src.quiz_engine import app, decks_db, flashcards_db
 
 @pytest.fixture
 def client():
-    # Clear the database before each test to ensure a clean state
+    # Clear out databases before every test to ensure clean state
     decks_db.clear()
+    flashcards_db.clear()
     return TestClient(app)
 
 @pytest.fixture
@@ -30,3 +31,11 @@ def sample_deck_with_cards(client, sample_deck):
         "answer": "Pytest"
     })
     return sample_deck
+
+@pytest.fixture
+def empty_deck(client):
+    response = client.post("/decks", json={
+        "title": "Empty Deck", 
+        "description": "A deck with no cards yet"
+    })
+    return response.json()

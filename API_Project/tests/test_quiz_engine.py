@@ -2,7 +2,7 @@
 
 import pytest
 from fastapi.testclient import TestClient
-from main import app
+from src.quiz_engine import app
 
 def test_create_deck(client):
     response = client.post("/decks", json={
@@ -41,7 +41,22 @@ def test_add_flashcard_to_deck(client):
     assert data["deck_id"] == deck_id
     assert "id" in data
     
-# function for testing a sample deck with cards
+def test_add_card_to_nonexistent_deck(client):
+    response = client.post("/decks/9999/cards", json={
+        "question": "Ghost Question?",
+        "answer": "Ghost Answer"
+    })
+    
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Deck not found"
+    
+def test_get_cards_for_nonexistent_deck(client):
+    response = client.get("/decks/9999/cards")
+    
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Deck not found"
+    
+# # function for testing a sample deck with cards
 
 def test_get_cards_for_deck(client, sample_deck_with_cards):
     deck_id = sample_deck_with_cards["id"]
@@ -70,10 +85,42 @@ def test_submit_quiz(client, sample_deck_with_cards):
             {"card_id": card1_id, "user_answer": "A reusable test setup"},  # Correct
             {"card_id": card2_id, "user_answer": "Wrong Answer"}            # Incorrect
         ]
-    })
-    
+    })    
+
     assert response.status_code == 200
     data = response.json()
     assert data["total_questions"] == 2
     assert data["correct_answers"] == 1
     assert data["score_percentage"] == 50.0
+    
+def test_submit_quiz_empty_deck(client, empty_deck):
+    deck_id = empty_deck["id"]
+    
+    response = client.post(f"/decks/{deck_id}/quiz", json={
+        "answers": [{"card_id": 1, "user_answer": "test"}]
+    })
+    
+    assert response.status_code == 400
+    assert response.json()["detail"] == "No flashcards found in this deck to quiz on"
+    
+def test_submit_quiz_invalid_card_id(client, sample_deck_with_cards):
+    deck_id = sample_deck_with_cards["id"]
+    
+    response = client.post(f"/decks/{deck_id}/quiz", json={
+        "answers": [
+            {"card_id": 99999, "user_answer": "Non-existent card"}
+        ]
+    })
+    
+    assert response.status_code == 200
+    data = response.json()
+    assert data["correct_answers"] == 0
+    assert data["score_percentage"] == 0.0
+    
+def test_submit_quiz_nonexistent_deck(client):
+    response = client.post("/decks/99999/quiz", json={
+        "answers": [{"card_id": 1, "user_answer": "anything"}]
+    })
+    
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Deck not found"
